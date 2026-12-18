@@ -1,6 +1,6 @@
 {
   "name": "framework-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "description": "A local-first canvas and storyboard for creating short films.",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:studio": "npm run package && node tests/release.mjs && node tests/layout.mjs && node tests/interaction.mjs && node tests/render.mjs && node tests/workflow.mjs && node tests/sequence.mjs",
-    "package": "node scripts/build.mjs --package"
+    "package": "node scripts/build.mjs --package",
+    "mac": "npm run build && node desktop/pack.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -21,11 +22,13 @@
     "@mediabunny/aac-encoder": "1.66.8",
     "@xyflow/react": "12.12.1",
     "fflate": "0.8.4",
+    "jose": "6.3.1",
     "lucide-react": "1.94.0",
     "mediabunny": "1.66.8",
     "onnxruntime-web": "1.23.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "socks": "2.8.11"
   },
   "devDependencies": {
     "@ffmpeg-installer/ffmpeg": "1.1.0",

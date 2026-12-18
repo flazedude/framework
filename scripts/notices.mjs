@@ -22,6 +22,10 @@ export async function notices() {
     '@fontsource-variable/inter',
     'lucide-react',
     'fflate',
+    'socks',
+    'smart-buffer',
+    'ip-address',
+    'jose',
     'mediabunny',
     '@mediabunny/aac-encoder',
   ]

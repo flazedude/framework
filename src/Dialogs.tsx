@@ -13,6 +13,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import {
+  engines,
+  type Recipe,
   findBlock,
   findMedia,
   libraryItems,
@@ -28,18 +30,20 @@ import {
   type Project,
 } from './model'
 import { deleteProject, listProjects, loadProject, type ProjectInfo } from './storage'
-import { IconButton, Modal, MotionMark } from './ui'
+import { IconButton, Modal } from './ui'
+import { providers, type Cloud, type Provider, type Page } from './connections'
 import { thumb, urlFor } from './media/assets'
 import { Export, type ExportSpec } from './Export'
 
 type AssetsDialog = { type: 'assets'; slot?: number; replace?: string; board?: boolean; music?: boolean }
 export type Dialog =
-  | { type: 'new' | 'projects' | 'settings' | 'help' | 'empty-export' }
-  | { type: 'sequence'; initial?: string }
+  | { type: 'new' | 'projects' | 'web-plan' | 'help' | 'empty-export' }
+  | { type: 'settings'; page?: Page; provider?: Provider }
+  | { type: 'sequence'; initial?: string; plan?: boolean }
   | { type: 'rename' | 'profile' | 'edit'; text: string; id?: string }
   | { type: 'watch'; clips: Clip[]; music: boolean; title: string }
   | { type: 'still'; media: Media }
-  | { type: 'confirm-cloud'; run: () => void }
+  | { type: 'confirm-cloud'; run: () => void; provider: Provider; recipe: Recipe }
   | AssetsDialog
   | ExportSpec
 type Props = {
@@ -49,7 +53,7 @@ type Props = {
   setDialog: (d: Dialog | null) => void
   notify: Notify
   openProject: (project: Project) => void
-  cloud: boolean
+  cloud: Cloud
   profile: (name: string) => void
   name: string
   job: boolean
@@ -276,53 +280,35 @@ export function Dialogs({
         <img src={urlFor(d.media)} alt={d.media.name} />
       </Modal>
     )
-  if (d.type === 'settings')
-    return (
-      <Modal title="Model settings" close={close} className="model-settings">
-        <div className="provider-head">
-          <MotionMark />
-          On this device<span className="status-badge">Ready</span>
-        </div>
-        <p>
-          <strong>Depth Motion</strong> uses a local depth model to move a camera through a still image.
-          Describe a push, pull, pan, rise or orbit. A second image adds a dissolve. It cannot invent new
-          objects or animate a person.
-        </p>
-        <p>
-          <strong>Color Studio</strong> crops a reference and applies a color look. Your files stay in this
-          browser with both local tools.
-        </p>
-        <div className="provider-head">
-          <Sparkles size={17} />
-          Google AI
-          <span className={'status-badge' + (cloud ? '' : ' inactive')}>
-            {cloud ? 'Configured' : 'Setup required'}
-          </span>
-        </div>
-        <p>
-          Choose <strong>Omni Flash</strong> for generated video with sound, or <strong>Nano Banana 3</strong>{' '}
-          for images. These models send your prompt and selected frames to Google and may incur charges.
-        </p>
-        {!cloud && (
-          <p>
-            To connect, set <code>GEMINI_API_KEY</code> in the project’s local <code>.env</code> file, run{' '}
-            <code>npm start</code> and open the address it prints. The standalone HTML keeps cloud generation
-            off.
-          </p>
-        )}
-        <div className="modal-actions">
-          <button className="primary" onClick={close}>
-            Done
-          </button>
-        </div>
-      </Modal>
-    )
   if (d.type === 'confirm-cloud')
     return (
-      <Modal title="Generate with Google AI?" close={close}>
+      <Modal title={'Generate with ' + providers[d.provider] + '?'} close={close}>
         <p>
-          This sends your prompt and selected reference images to Google. Charges may apply to your API account,
-          even if you cancel after submission.
+          <strong>{engines[d.recipe.engine]}</strong> · {d.recipe.ratio}
+          {['omni', 'runway', 'wan'].includes(d.recipe.engine)
+            ? ' · ' + d.recipe.seconds + 's · ' + d.recipe.size
+            : ''}
+          {' · '}
+          {cloud.proxy.enabled ? 'Proxy enabled' : 'Direct connection'}
+        </p>
+        <p>
+          This sends your prompt
+          {d.recipe.frames.length
+            ? ' and ' +
+              d.recipe.frames.length +
+              ' reference ' +
+              (d.recipe.frames.length === 1 ? 'image' : 'images')
+            : ''}{' '}
+          to {providers[d.provider]}
+          {d.provider === 'huggingface' ? ' and fal' : ''}.{' '}
+          {d.provider === 'openai'
+            ? 'This uses your OpenAI API account. ChatGPT plan usage excludes image generation. '
+            : d.provider === 'runway'
+              ? 'This uses Runway API credits, separate from your web subscription. '
+              : d.provider === 'huggingface'
+                ? 'Eligible compute credits apply first. '
+                : ''}
+          Charges may apply even if you cancel after submission.
         </p>
         <div className="modal-actions">
           <button className="secondary" onClick={close}>

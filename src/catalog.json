@@ -1,0 +1,58 @@
+{
+  "depth": {
+    "name": "Depth Motion",
+    "provider": "local",
+    "type": "video",
+    "frames": 2,
+    "description": "Animate stills with on-device AI depth"
+  },
+  "grade": {
+    "name": "Color Studio",
+    "provider": "local",
+    "type": "image",
+    "frames": 1,
+    "description": "Crop and color a reference image locally"
+  },
+  "omni": {
+    "name": "Omni Flash",
+    "provider": "gemini",
+    "type": "video",
+    "frames": 2,
+    "description": "Google · Video with sound from text or images"
+  },
+  "banana": {
+    "name": "Nano Banana 3",
+    "provider": "gemini",
+    "type": "image",
+    "frames": 2,
+    "description": "Google · Images from text and references"
+  },
+  "runway": {
+    "name": "Gen-4.5",
+    "provider": "runway",
+    "type": "video",
+    "frames": 1,
+    "description": "Runway · Video from text or a start frame"
+  },
+  "wan": {
+    "name": "Wan 2.2",
+    "provider": "huggingface",
+    "type": "video",
+    "frames": 1,
+    "description": "Hugging Face · Text or image to video via fal"
+  },
+  "flare": {
+    "name": "GPT Image Flare",
+    "provider": "openai",
+    "type": "image",
+    "frames": 2,
+    "description": "OpenAI · Fast keyframes and image edits"
+  },
+  "sunburst": {
+    "name": "GPT Sunburst",
+    "provider": "openai",
+    "type": "image",
+    "frames": 2,
+    "description": "OpenAI · Detailed keyframes and image edits"
+  }
+}

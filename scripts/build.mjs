@@ -34,6 +34,10 @@ async function sourceArchive() {
     }
   }
   for (const path of [
+    ...(await readdir('desktop', { withFileTypes: true }))
+      .filter(entry => entry.isFile() && /\.(mjs|cjs|json|py|plist|txt|svg|sh)$/.test(entry.name))
+      .map(entry => 'desktop/' + entry.name),
+    '.github/workflows/macos.yml',
     'index.html',
     'package.json',
     'package-lock.json',
@@ -46,6 +50,21 @@ async function sourceArchive() {
     files[path] = await readFile(path)
   }
   return zipSync(files, { level: 6, mtime: date })
+}
+export async function bundleNode(entry, external = []) {
+  const output = await build({
+    entryPoints: [entry],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    target: 'node22',
+    platform: 'node',
+    external,
+    banner: {
+      js: "import {createRequire as nodeRequire} from 'node:module';const require=nodeRequire(import.meta.url);",
+    },
+  })
+  return output.outputFiles[0].contents
 }
 export async function compile(pack = false) {
   await mkdir('dist/ai', { recursive: true })
@@ -88,8 +107,7 @@ export async function compile(pack = false) {
     const zip = {
       'dist/index.html': Buffer.from(html),
       'dist/NOTICE.txt': Buffer.from(noticeText),
-      'scripts/serve.mjs': await readFile('scripts/serve.mjs'),
-      'scripts/gemini.mjs': await readFile('scripts/gemini.mjs'),
+      'scripts/serve.mjs': await bundleNode('scripts/serve.mjs', ['./build.mjs']),
       '.env.example': await readFile('.env.example'),
       'README.md': await readFile('docs/quick-start.md'),
       'package.json': Buffer.from(

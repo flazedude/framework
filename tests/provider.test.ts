@@ -117,7 +117,7 @@ async function local(key: string, check: (origin: string) => Promise<void>) {
 }
 test('local server does not expose files or relay a generation without setup', async () => {
   await local('', async origin => {
-    assert.deepEqual(await (await fetch(origin + '/api/models')).json(), { gemini: false })
+    assert.equal((await (await fetch(origin + '/api/models')).json()).gemini, false)
     assert.equal((await fetch(origin + '/api/generate', { method: 'POST' })).status, 503)
     for (const path of ['/.env', '/src/App.tsx', '/scripts/serve.mjs'])
       assert.equal((await fetch(origin + path)).status, 404)
@@ -126,7 +126,9 @@ test('local server does not expose files or relay a generation without setup', a
 test('cloud generation is limited to same-origin studio submissions', async () => {
   await local('test-only', async origin => {
     const info = await (await fetch(origin + '/api/models')).json()
-    assert.deepEqual(info, { gemini: true })
+    assert.equal(info.gemini, true)
+    assert.equal(info.mode, 'server')
+    assert(!JSON.stringify(info).includes('test-only'))
     const post = (extra: Record<string, string>, body = req) =>
       fetch(origin + '/api/generate', {
         method: 'POST',

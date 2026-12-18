@@ -1,8 +1,10 @@
+import catalog from './catalog.json'
+import type { Cloud } from './connections'
 export type Kind = 'text' | 'image' | 'video'
 export type Ratio = '16:9' | '9:16' | '1:1'
 export type Move = 'push' | 'pull' | 'left' | 'right' | 'rise' | 'orbit' | 'still'
 export type Look = 'natural' | 'amber' | 'arctic' | 'noir' | 'vivid' | 'film'
-export type Engine = 'depth' | 'grade' | 'omni' | 'banana'
+export type Engine = keyof typeof catalog
 export type Position = { x: number; y: number }
 export type Media = {
   id: string
@@ -89,11 +91,28 @@ export const looks: Record<Look, string> = {
   vivid: 'Vivid',
   film: 'Vintage film',
 }
-export const engines: Record<Engine, string> = {
-  depth: 'Depth Motion',
-  grade: 'Color Studio',
-  omni: 'Omni Flash',
-  banana: 'Nano Banana 3',
+export const engines = Object.fromEntries(
+  Object.entries(catalog).map(([key, model]) => [key, model.name]),
+) as Record<Engine, string>
+export function formatFor(recipe: Recipe): Recipe {
+  const { engine } = recipe
+  const limited = engine === 'wan' || engine === 'runway'
+  return {
+    ...recipe,
+    frames: recipe.frames.slice(0, catalog[engine].frames),
+    size: limited ? '720p' : recipe.size,
+    seconds: limited ? Math.min(10, recipe.seconds) : recipe.seconds,
+    ratio: (engine === 'omni' || engine === 'runway') && recipe.ratio === '1:1' ? '16:9' : recipe.ratio,
+  }
+}
+export function preferred(image: boolean, online: boolean | Cloud): Engine {
+  if (online === true || (typeof online === 'object' && online.gemini)) return image ? 'banana' : 'omni'
+  if (typeof online === 'object') {
+    if (image && online.openai) return 'flare'
+    if (!image && online.runway) return 'runway'
+    if (!image && online.huggingface) return 'wan'
+  }
+  return image ? 'grade' : 'depth'
 }
 export const ratios: Ratio[] = ['16:9', '9:16', '1:1']
 export const makeId = () => globalThis.crypto.randomUUID()
@@ -340,9 +359,9 @@ export function inferMove(text: string): Move {
     return 'pull'
   return 'push'
 }
-export const isImage = (engine: Engine) => engine === 'banana' || engine === 'grade'
-export const isCloud = (engine: Engine) => engine === 'banana' || engine === 'omni'
-export function defaultRecipe(p: Project, b?: Block, online = false): Recipe {
+export const isImage = (engine: Engine) => catalog[engine].type === 'image'
+export const isCloud = (engine: Engine) => catalog[engine].provider !== 'local'
+export function defaultRecipe(p: Project, b?: Block, online: boolean | Cloud = false): Recipe {
   const previous = currentTake(b)?.recipe
   const inputs = incoming(p, b?.id)
   const images = inputs.filter(i => i.kind === 'image' && i.asset).map(i => i.asset!)
@@ -353,7 +372,7 @@ export function defaultRecipe(p: Project, b?: Block, online = false): Recipe {
     .slice(0, 3000)
   const frames = b?.kind === 'image' && b.asset ? [b.asset] : images
   const image = (b?.kind === 'image' && !b.asset) || b?.kind === 'text'
-  const engine = image ? (online ? 'banana' : 'grade') : online ? 'omni' : 'depth'
+  const engine = preferred(image, online)
   if (previous) {
     // Reuse the manually chosen finishing frame when a wired starting frame changes.
     return {
@@ -372,13 +391,13 @@ export function defaultRecipe(p: Project, b?: Block, online = false): Recipe {
     move: 'auto',
     strength: 65,
     size: '720p',
-    ratio: engine === 'omni' && p.ratio === '1:1' ? '16:9' : p.ratio,
+    ratio: (engine === 'omni' || engine === 'runway') && p.ratio === '1:1' ? '16:9' : p.ratio,
     look: 'natural',
   }
 }
-export function resolveRecipe(p: Project, b?: Block, online = false): Recipe {
+export function resolveRecipe(p: Project, b?: Block, online: boolean | Cloud = false): Recipe {
   const current = defaultRecipe(p, b, online)
-  return { ...current, ...(b ? b.draft : p.draft) }
+  return formatFor({ ...current, ...(b ? b.draft : p.draft) })
 }
 export const stock: Media[] = [
   { id: 'score', kind: 'audio', name: 'Signal · Ambient score', seconds: 16 },

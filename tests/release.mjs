@@ -18,7 +18,6 @@ assert.deepEqual(Object.keys(files).sort(), [
   'dist/ai/runtime.wasm',
   'dist/index.html',
   'package.json',
-  'scripts/gemini.mjs',
   'scripts/serve.mjs',
 ])
 for (const name of ['depth.onnx', 'runtime.wasm']) {
@@ -68,7 +67,7 @@ try {
     const content = Buffer.from(await response.arrayBuffer())
     assert(content.equals(files['dist' + (path === '/' ? '/index.html' : path)]))
   }
-  assert.deepEqual(await (await fetch(origin + '/api/models')).json(), { gemini: false })
+  assert.equal((await (await fetch(origin + '/api/models')).json()).gemini, false)
   assert.equal((await fetch(origin + '/.env.example')).status, 404)
   console.log('Extracted server package serves the complete editor and AI files without installed dependencies')
 } finally {

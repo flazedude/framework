@@ -15,6 +15,7 @@ import { inferenceSize } from './depth'
 import { filters, inferLook } from './camera'
 import { drawCover, Scene, tint } from './scene'
 import { localTake } from '../sequence'
+import { studioPost } from '../connections'
 
 type Progress = (message: string) => void
 type Result = { media?: Media; asset?: string; take?: Clip; maps: Record<string, string> }
@@ -108,23 +109,11 @@ async function requestCloud(r: Recipe, images: Media[], progress: Progress, sign
     }),
   )
   progress('Generating')
-  const res = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-FrameWork': 'studio' },
-    body: JSON.stringify({
-      engine: r.engine,
-      frames,
-      prompt: r.prompt,
-      ratio: r.ratio,
-      seconds: r.seconds,
-      size: r.size,
-    }),
+  const res = await studioPost(
+    'generate',
+    { engine: r.engine, frames, prompt: r.prompt, ratio: r.ratio, seconds: r.seconds, size: r.size },
     signal,
-  })
-  if (!res.ok) {
-    const reason = await res.json().catch(() => ({}))
-    throw new Error(reason.error || 'The generation service is unavailable.')
-  }
+  )
   progress('Importing')
   return importMedia(await res.blob(), r.prompt.trim().slice(0, 46) || 'Generated shot')
 }

@@ -2,7 +2,8 @@ import { existsSync, watch, createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
-import { generate, InputError } from './gemini.mjs'
+import { fromEnvironment, studioService } from './cloud/service.mjs'
+import { InputError, message } from './cloud/errors.mjs'
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -15,7 +16,12 @@ function json(res, status, object) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(object))
 }
-export function studioServer(key, provider = generate) {
+export function studioServer(settings = {}, provider) {
+  const initial = typeof settings === 'string' ? { keys: { gemini: settings } } : settings
+  const service = studioService({
+    initial,
+    generator: provider ? (input, keys, _send, signal) => provider(input, keys.gemini, signal) : undefined,
+  })
   let busy = false
   return createServer(async (req, res) => {
     const pathname = req.url?.split('?')[0]
@@ -26,9 +32,10 @@ export function studioServer(key, provider = generate) {
     if (!host || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host))
       return json(res, 403, { error: 'Only local connections are supported.' })
     try {
-      if (req.method === 'GET' && pathname === '/api/models') return json(res, 200, { gemini: !!key })
-      if (req.method === 'POST' && pathname === '/api/generate') {
-        if (!key) return json(res, 503, { error: 'Set GEMINI_API_KEY to enable cloud models.' })
+      if (req.method === 'GET' && pathname === '/api/models') return json(res, 200, service.info())
+      if (req.method === 'POST' && ['/api/generate', '/api/connection'].includes(pathname)) {
+        if (pathname === '/api/generate' && !Object.values(initial.keys || {}).some(Boolean))
+          return json(res, 503, { error: 'Set a provider key in the server’s private .env file.' })
         if (
           req.headers.origin !== 'http://' + host ||
           req.headers['x-framework'] !== 'studio' ||
@@ -48,7 +55,8 @@ export function studioServer(key, provider = generate) {
             data.push(chunk)
           }
           const input = JSON.parse(Buffer.concat(data).toString('utf8'))
-          const result = await provider(input, key, controller.signal)
+          const result = await service.run(pathname.slice(5), input, controller.signal)
+          if (pathname === '/api/connection') return json(res, 200, result)
           res.writeHead(200, {
             'Content-Type': result.mime,
             'Cache-Control': 'no-store',
@@ -90,7 +98,7 @@ export function studioServer(key, provider = generate) {
     }
   })
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (existsSync('.env')) process.loadEnvFile('.env')
   const dev = process.argv.includes('--dev')
   if (dev || !existsSync('dist/index.html')) {
@@ -106,6 +114,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     }
   }
   const port = Number(process.env.PORT || 5173)
-  const server = studioServer(process.env.GEMINI_API_KEY)
+  const server = studioServer(fromEnvironment(process.env))
   server.listen(port, '127.0.0.1', () => console.log('FrameWork is ready at http://127.0.0.1:' + port + '/'))
 }

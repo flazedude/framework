@@ -16,6 +16,8 @@ import Graph from './Graph'
 import Composer, { type Job } from './Composer'
 import { Board } from './Board'
 import { ShotList } from './ShotList'
+import { offline, configured, readConnections, providerOf, currentAccount } from './connections'
+import { Connections, WebPlan } from './ModelSettings'
 import { Player } from './Player'
 import { Brand, IconButton, Modal } from './ui'
 import { Menus } from './Menus'
@@ -79,7 +81,7 @@ export default function App({ initial }: { initial: Project }) {
   const [chosen, select] = useState<string[]>(() => (findBlock(initial, 'reveal') ? ['reveal'] : []))
   const active = chosen.filter(id => !!findBlock(p, id))
   const block = active.length === 1 ? findBlock(p, active[0]) : undefined
-  const [cloud, setCloud] = useState(false)
+  const [cloud, setCloud] = useState(offline)
   const [job, setJob] = useState<Job | null>(null)
   const [shotId, setShotId] = useState<string | undefined>()
   const [autoPlay, setAutoPlay] = useState<string>()
@@ -124,11 +126,17 @@ export default function App({ initial }: { initial: Project }) {
     document.title = p.name + ' — FrameWork'
   }, [p.name])
   useEffect(() => {
-    if (!/^https?:$/.test(location.protocol)) return
-    void fetch('/api/models')
-      .then(res => (res.ok ? res.json() : null))
-      .then(config => setCloud(config?.gemini === true))
-      .catch(() => {})
+    void readConnections()
+      .then(setCloud)
+      .catch(() => notify('Could not load your model settings.'))
+    const nativeSettings = () => {
+      if (!document.querySelector('[role=dialog]')) {
+        setMenu(null)
+        setDialog({ type: 'settings' })
+      }
+    }
+    window.addEventListener('framework-settings', nativeSettings)
+    return () => window.removeEventListener('framework-settings', nativeSettings)
   }, [])
   function openProject(project: Project) {
     if (job) {
@@ -365,8 +373,10 @@ export default function App({ initial }: { initial: Project }) {
   function submit() {
     if (job) return
     if (isCloud(r.engine)) {
-      if (!cloud) {
-        setDialog({ type: 'settings' })
+      const provider = providerOf(r.engine)
+      if (provider === 'local') return
+      if (!configured(cloud, r.engine)) {
+        setDialog({ type: 'settings', provider })
         return
       }
       if (!r.prompt.trim()) {
@@ -374,7 +384,11 @@ export default function App({ initial }: { initial: Project }) {
         document.querySelector<HTMLTextAreaElement>('.direction')?.focus()
         return
       }
-      setDialog({ type: 'confirm-cloud', run: generate })
+      if (r.engine === 'runway' && r.prompt.length > 1000) {
+        notify('Shorten this Runway prompt to 1,000 characters.')
+        return
+      }
+      setDialog({ type: 'confirm-cloud', run: generate, provider, recipe: r })
     } else if (!r.frames[0]) {
       openAssets({ slot: 0 })
     } else void generate()
@@ -648,6 +662,7 @@ export default function App({ initial }: { initial: Project }) {
           <Composer
             {...{ p, patch, job, submit, cloud, settings }}
             recipe={r}
+            web={() => setDialog({ type: 'web-plan' })}
             pick={slot => openAssets({ slot })}
             upload={slot => upload({ slot })}
           />
@@ -688,7 +703,19 @@ export default function App({ initial }: { initial: Project }) {
           arrange={layout}
         />
       )}
-      {dialog?.type === 'sequence' ? (
+      {dialog?.type === 'settings' ? (
+        <Connections
+          cloud={cloud}
+          update={setCloud}
+          page={dialog.page}
+          provider={dialog.provider}
+          close={() => setDialog(null)}
+          openWeb={() => setDialog({ type: 'web-plan' })}
+          openPlanner={() => setDialog({ type: 'sequence', plan: true, initial: r.prompt })}
+        />
+      ) : dialog?.type === 'web-plan' ? (
+        <WebPlan p={p} recipe={r} close={() => setDialog(null)} upload={() => upload()} />
+      ) : dialog?.type === 'sequence' ? (
         job ? (
           <Modal title="Generation in progress" close={() => setDialog(null)}>
             <p>Finish or cancel the current generation to build a shot list.</p>
@@ -697,6 +724,9 @@ export default function App({ initial }: { initial: Project }) {
           <ShotList
             project={p}
             initial={dialog.initial}
+            account={currentAccount(cloud)}
+            proxy={cloud.proxy.enabled}
+            startPlan={dialog.plan}
             close={() => setDialog(null)}
             commit={({ project, shots }) => {
               edit(() => project)

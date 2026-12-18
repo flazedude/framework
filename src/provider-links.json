@@ -1,0 +1,15 @@
+{
+  "gemini": "https://aistudio.google.com/api-keys",
+  "googleCredits": "https://blog.google/innovation-and-ai/technology/developers-tools/google-cloud-credits-gdp-ai-studio/",
+  "openai": "https://platform.openai.com/api-keys",
+  "openaiCredits": "https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions",
+  "runway": "https://dev.runwayml.com/",
+  "huggingface": "https://huggingface.co/settings/tokens",
+  "hfBilling": "https://huggingface.co/settings/billing",
+  "usage": "https://chatgpt.com/settings/usage",
+  "release": "https://github.com/flazedude/framework/releases/latest",
+  "repo": "https://github.com/flazedude/framework",
+  "flow": "https://labs.google/fx/tools/flow",
+  "runwayWeb": "https://app.runwayml.com/",
+  "chatgptWeb": "https://chatgpt.com/"
+}
