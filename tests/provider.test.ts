@@ -123,6 +123,29 @@ test('local server does not expose files or relay a generation without setup', a
       assert.equal((await fetch(origin + path)).status, 404)
   })
 })
+test('local server redacts unexpected errors from a provider or proxy', async () => {
+  const marker = crypto.randomUUID()
+  const server = studioServer(marker, async (_body: unknown, token: string) => {
+    throw Error('Upstream error containing ' + token)
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const origin = 'http://127.0.0.1:' + server.address().port
+    const response = await fetch(origin + '/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-FrameWork': 'studio', Origin: origin },
+      body: JSON.stringify(req),
+    })
+    assert.equal(response.status, 502)
+    const text = await response.text()
+    assert(!text.includes(marker))
+    assert.match(text, /Check the connection/)
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+})
 test('cloud generation is limited to same-origin studio submissions', async () => {
   await local('test-only', async origin => {
     const info = await (await fetch(origin + '/api/models')).json()

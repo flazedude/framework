@@ -108,8 +108,21 @@ async function boot() {
       await shell.openExternal(url.href)
     },
   })
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  // The web-subscription handoff can copy prompt text. Never grant clipboard
+  // reads, subframe access, or permissions to a page outside the studio.
+  const allow = (wc, permission, details) =>
+    permission === 'clipboard-sanitized-write' &&
+    !!main &&
+    wc === main.webContents &&
+    details.isMainFrame &&
+    details.requestingUrl === start &&
+    wc.getURL() === start
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) =>
+    callback(allow(wc, permission, details)),
+  )
+  session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) =>
+    allow(wc, permission, details),
+  )
   session.defaultSession.on('will-download', (event, item) => {
     if (!item.getURL().startsWith('blob:' + origin + '/')) event.preventDefault()
     else

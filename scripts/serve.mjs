@@ -66,13 +66,7 @@ export function studioServer(settings = {}, provider) {
         } catch (err) {
           if (err instanceof InputError || err instanceof SyntaxError)
             return json(res, 400, { error: err instanceof InputError ? err.message : 'Invalid JSON.' })
-          if (!res.destroyed)
-            json(res, 502, {
-              error:
-                err.name === 'TimeoutError'
-                  ? 'Cloud generation timed out.'
-                  : err.message || 'Cloud generation failed.',
-            })
+          if (!res.destroyed) json(res, 502, { error: message(err) })
         } finally {
           busy = false
         }

@@ -157,6 +157,17 @@ try {
     const cleared = await info(page)
     assert(!cleared.openai && !cleared.proxy.enabled && !cleared.proxy.address)
     console.log('Saved project, proxy and encrypted key restored after restart. Removal passed.')
+    // Preserve a developer's own clipboard when running this script locally.
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      await page.bringToFront()
+      await button(page, 'Model').click()
+      await page.locator('.popup button').filter({ hasText: 'Use a web subscription' }).click()
+      assert.equal(await page.getByLabel('Prompt to copy').inputValue(), 'Slowly pan right at dawn')
+      await button(page, 'Copy prompt').click()
+      await button(page, 'Copied').waitFor()
+      await button(page, 'Close').click()
+      console.log('Web subscription prompt copied in the installed app.')
+    }
     await button(page, 'Preview').click()
     await page.locator('.view-player').waitFor()
     await button(page, 'Close').click()
