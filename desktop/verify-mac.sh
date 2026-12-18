@@ -22,7 +22,7 @@ app="$work/FrameWork.app"
 binary="$app/Contents/MacOS/FrameWork"
 codesign --verify --deep --strict --verbose=2 "$app"
 lipo -archs "$binary"
-lipo -verify_arch arm64 x86_64 "$binary"
+lipo "$binary" -verify_arch arm64 x86_64
 plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist"
 node desktop/smoke.mjs "$binary"
 shasum -a 256 "$image"

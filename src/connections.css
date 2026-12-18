@@ -470,3 +470,18 @@
     font-size: 11px;
   }
 }
+.modal .plan-card > p,
+.modal .proxy-summary + p,
+.modal.web-plan > p {
+  margin: 11px 0 14px;
+}
+.connections .provider-detail > p:first-child {
+  margin-top: 2px;
+}
+.modal.connections .connection-message,
+.modal.connections .connection-error {
+  margin-top: 14px;
+}
+.modal .plan-assist p {
+  margin: 10px 0;
+}

@@ -61,7 +61,7 @@ await flipFuses(app, {
 const exec = (name, args) => execFileSync(name, args, { stdio: 'inherit' })
 exec('codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', app])
 exec('codesign', ['--verify', '--deep', '--strict', '--verbose=2', app])
-exec('lipo', ['-verify_arch', 'arm64', 'x86_64', join(app, 'Contents/MacOS/FrameWork')])
+exec('lipo', [join(app, 'Contents/MacOS/FrameWork'), '-verify_arch', 'arm64', 'x86_64'])
 await mkdir('exports', { recursive: true })
 exec('dmgbuild', ['-s', 'desktop/dmg.py', 'FrameWork', 'exports/FrameWork.dmg'])
 exec('hdiutil', ['verify', 'exports/FrameWork.dmg'])
