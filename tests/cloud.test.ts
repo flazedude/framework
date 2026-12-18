@@ -294,19 +294,40 @@ test('the desktop protocol isolates settings, requires a local POST and refuses 
 test('desktop storage remains closed when encryption is unavailable or the stored file is damaged', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'framework-vault-'))
   try {
-    const disabled = { isEncryptionAvailable: () => false }
+    const disabled = { isAsyncEncryptionAvailable: async () => false }
     await assert.rejects(vault(dir, disabled), /keychain/)
     const enabled = {
-      isEncryptionAvailable: () => true,
-      encryptString: data => Buffer.from(data).reverse(),
-      decryptString: data => data.reverse().toString(),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async data => Buffer.from(data).reverse(),
+      decryptStringAsync: async data => ({ result: data.reverse().toString(), shouldReEncrypt: false }),
     }
     await (await vault(dir, enabled)).persist({ proxy: 'secret' })
     const path = join(dir, 'connections.enc')
     assert.equal((await stat(path)).mode & 0o777, 0o600)
     assert(!(await readFile(path)).includes('secret'))
     assert.equal((await vault(dir, enabled)).initial.proxy, 'secret')
-    await assert.rejects(vault(dir, { ...enabled, decryptString: () => '{' }), /keychain/)
+    const original = await readFile(path)
+    await assert.rejects(
+      vault(dir, { ...enabled, decryptStringAsync: async () => ({ result: '{' }) }),
+      /keychain/,
+    )
+    const locked = { ...enabled, isAsyncEncryptionAvailable: async () => false }
+    await assert.rejects(vault(dir, locked), /keychain/)
+    assert.deepEqual(await readFile(path), original)
+    let rotations = 0
+    await vault(dir, {
+      ...enabled,
+      decryptStringAsync: async data => ({
+        ...(await enabled.decryptStringAsync(data)),
+        shouldReEncrypt: true,
+      }),
+      encryptStringAsync: async data => {
+        rotations++
+        return enabled.encryptStringAsync(data)
+      },
+    })
+    assert.equal(rotations, 1)
+    assert.equal((await vault(dir, enabled)).initial.proxy, 'secret')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

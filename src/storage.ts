@@ -100,7 +100,10 @@ export function step(history: History, redo = false): History {
 }
 export function useProject(initial: Project) {
   const [history, set] = useState<History>({ past: [], active: initial, future: [] })
-  const [status, setStatus] = useState<'saving' | 'saved' | 'error'>('saving')
+  // Tie the indicator to the exact revision that finished writing. A new take
+  // must never inherit the previous project's "saved" state before the effect runs.
+  const [lastSave, setLastSave] = useState<{ project: Project; status: 'saved' | 'error' }>()
+  const status = lastSave?.project === history.active ? lastSave.status : 'saving'
   const version = useRef(0)
   const edit = useCallback((change: ProjectEdit, group?: string) => set(h => modify(h, change, group)), [])
   const undo = useCallback(() => set(h => step(h)), [])
@@ -109,7 +112,6 @@ export function useProject(initial: Project) {
   useEffect(() => {
     const n = ++version.current
     const p = history.active
-    setStatus('saving')
     storeProject(p.id, p)
       .then(() => {
         if (n === version.current) {
@@ -118,11 +120,11 @@ export function useProject(initial: Project) {
           } catch {
             /* IndexedDB is enough. */
           }
-          setStatus('saved')
+          setLastSave({ project: p, status: 'saved' })
         }
       })
       .catch(() => {
-        if (n === version.current) setStatus('error')
+        if (n === version.current) setLastSave({ project: p, status: 'error' })
       })
   }, [history.active])
   return {

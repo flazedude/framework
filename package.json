@@ -10,7 +10,7 @@
     "start": "node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:studio": "npm run package && node tests/release.mjs && node tests/layout.mjs && node tests/interaction.mjs && node tests/render.mjs && node tests/workflow.mjs && node tests/sequence.mjs",
+    "test:studio": "npm run package && node tests/release.mjs && node tests/layout.mjs && node tests/interaction.mjs && node tests/render.mjs && node tests/workflow.mjs && node tests/sequence.mjs && node tests/connections.mjs",
     "package": "node scripts/build.mjs --package",
     "mac": "npm run build && node desktop/pack.mjs"
   },

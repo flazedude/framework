@@ -247,9 +247,16 @@ export function Modal({
       >
         <div className="modal-head">
           <h2 id={id}>{title}</h2>
-          <IconButton label="Close" disabled={locked} onClick={close}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Close"
+            title="Close"
+            disabled={locked}
+            onClick={close}
+          >
             <X />
-          </IconButton>
+          </button>
         </div>
         {children}
       </div>
